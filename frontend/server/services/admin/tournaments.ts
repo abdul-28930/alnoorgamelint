@@ -327,6 +327,27 @@ export async function addEntrant(tournamentId: string, input: z.infer<typeof add
   return data
 }
 
+export const importSchema = z.object({
+  players: z.array(z.object({ name: z.string().trim().min(1).max(60), phone: phoneField, email: emailField.optional(), paid: z.boolean().optional() })).min(1).max(40),
+  to_waitlist: z.boolean().optional(),
+})
+
+/** Registers a batch of players from a spreadsheet. Bad or duplicate rows are reported, the rest still go in. No WhatsApp is sent. */
+export async function importEntrants(tournamentId: string, input: z.infer<typeof importSchema>, db: SupabaseClient = getSupabase()) {
+  const added: { name: string; status: string }[] = []
+  const failed: { name: string; reason: string }[] = []
+  for (const p of input.players) {
+    try {
+      const row = await addEntrant(tournamentId, { display_name: p.name, phone: p.phone, ...(p.email ? { email: p.email } : {}), send_whatsapp: false, ...(input.to_waitlist ? { to_waitlist: true } : {}) }, db)
+      if (p.paid && row?.id) await db.from('tournament_entrants').update({ payment_status: 'PAID' }).eq('id', row.id)
+      added.push({ name: p.name, status: String(row?.status ?? 'registered') })
+    } catch (e) {
+      failed.push({ name: p.name, reason: e instanceof Error ? e.message : 'Failed' })
+    }
+  }
+  return { added, failed }
+}
+
 export const entrantsPdfQuery = z.object({ list: z.enum(['registered', 'waitlist', 'active', 'all']).default('active'), order: z.enum(['registered', 'name']).default('registered') })
 
 /** A printable list of the players (name, phone, email, status) for staff; contacts are staff-only. */

@@ -12,6 +12,7 @@ import { MarkdownEditor } from '@/components/tournaments/markdown-editor'
 import { EditDetails } from '@/components/tournaments/edit-details'
 import { DaysBar, FinalRanking, SplitPanel } from '@/components/tournaments/days'
 import { MemberSearch, type Member } from '@/components/admin/member-search'
+import { ImportPanel } from '@/components/tournaments/import-panel'
 import { ReplaceNoShow } from '@/components/tournaments/replace-panel'
 import { ImageSlot } from '@/components/tournaments/image-slot'
 import { ShareButton } from '@/components/tournaments/share-button'
@@ -393,6 +394,7 @@ export default function ManageTournamentPage() {
                 </div>
                 <p className="mt-2 text-xs text-gray-400">Search by username, name, email or phone. They get the WhatsApp message with their place. A waitlisted player can then be chosen to replace a no-show.</p>
               </div>
+              {t.team_size === 1 && <ImportPanel tournamentId={id} started={started} onDone={load} />}
               {(
                 <form
                   className="mb-4 rounded-lg bg-gray-900 p-4"

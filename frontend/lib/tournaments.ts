@@ -127,6 +127,7 @@ export const api = {
   remove: (id: string) => call(`${base}/tournaments/${id}`, { method: 'DELETE' }),
   setStatus: (id: string, status: TournamentStatus) => call(`${base}/tournaments/${id}/status?status=${status}`, { method: 'PUT' }),
   addEntrant: (id: string, body: { display_name?: string; username?: string; user_id?: string; phone?: string; email?: string; send_whatsapp?: boolean; to_waitlist?: boolean }) => call(`${base}/tournaments/${id}/entrants`, { json: body }),
+  importPlayers: (id: string, body: { players: { name: string; phone: string; email?: string; paid?: boolean }[]; to_waitlist?: boolean }) => call<{ added: { name: string; status: string }[]; failed: { name: string; reason: string }[] }>(`${base}/tournaments/${id}/import`, { json: body }),
   updateEntrant: (id: string, entrantId: string, body: Record<string, unknown>) =>
     call(`${base}/tournaments/${id}/entrants/${entrantId}`, { method: 'PUT', json: body }),
   uploadImage: async (id: string, kind: ImageKind, file: Blob) => {
