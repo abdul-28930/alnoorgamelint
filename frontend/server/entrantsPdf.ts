@@ -2,6 +2,7 @@ import 'server-only'
 import fontkit from '@pdf-lib/fontkit'
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib'
 import { loadFonts } from './receipt'
+import { whenLabel } from './bracketPdf'
 import { toIstString } from './time'
 
 type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -54,6 +55,7 @@ export async function buildEntrantsPdf(
   list: EntrantList,
   now: Date = new Date(),
   order: EntrantOrder = 'registered',
+  matches: Row[] = [],
 ): Promise<Uint8Array> {
   const f = await loadFonts()
   const doc = await PDFDocument.create()
@@ -65,14 +67,21 @@ export async function buildEntrantsPdf(
   const W = 595
   const H = 842
   const M = 40
-  // # | name | phone | email | status
+  // # | name | phone | first match | status | signature
   const cols = [
-    { x: M, w: 30, head: '#' },
-    { x: M + 30, w: 150, head: 'Name' },
-    { x: M + 180, w: 90, head: 'Phone' },
-    { x: M + 270, w: 170, head: 'Email' },
-    { x: M + 440, w: 75, head: 'Status' },
+    { x: M, w: 26, head: '#' },
+    { x: M + 26, w: 140, head: 'Name' },
+    { x: M + 166, w: 82, head: 'Phone' },
+    { x: M + 248, w: 100, head: 'Match time' },
+    { x: M + 348, w: 62, head: 'Status' },
+    { x: M + 410, w: 105, head: 'Sign' },
   ]
+  // each player's first scheduled match
+  const firstMatch = new Map<string, Row>()
+  matches
+    .filter((m) => m.scheduled_at)
+    .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)))
+    .forEach((m) => [m.entrant1_id, m.entrant2_id].forEach((id) => id && !firstMatch.has(id) && firstMatch.set(id, m)))
   const pages: PDFPage[] = []
   let page!: PDFPage
   let y = 0
@@ -128,11 +137,13 @@ export async function buildEntrantsPdf(
       if (y < M + 24) {
         newPage(`${section.title} (continued)`)
       }
-      if (i % 2 === 1) page.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: 14, color: STRIPE })
+      if (i % 2 === 1) page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 18, color: STRIPE })
       const status = e.no_show ? 'No-show' : label(e)
-      const cells = [String(i + 1), String(e.display_name ?? ''), String(e.phone ?? '—'), String(e.email ?? '—'), section.showPosition ? `Waitlist ${e.waitlist_position ?? i + 1}` : status]
+      const fm = firstMatch.get(e.id)
+      const cells = [String(i + 1), String(e.display_name ?? ''), String(e.phone ?? '—'), fm ? whenLabel(fm.scheduled_at, fm.console_no) || '—' : '—', section.showPosition ? `Waitlist ${e.waitlist_position ?? i + 1}` : status, '']
+      page.drawLine({ start: { x: cols[5].x + 4, y: y - 3 }, end: { x: cols[5].x + cols[5].w - 4, y: y - 3 }, thickness: 0.4, color: RULE })
       cells.forEach((cell, k) => draw(fit(cell, regular, 8.5, cols[k].w - 6), cols[k].x + 2, y, k === 1 ? bold : regular, 8.5))
-      y -= 14
+      y -= 18
     })
     y -= 14
   }

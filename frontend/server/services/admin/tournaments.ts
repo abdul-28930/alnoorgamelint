@@ -350,10 +350,10 @@ export async function importEntrants(tournamentId: string, input: z.infer<typeof
 
 export const entrantsPdfQuery = z.object({ list: z.enum(['registered', 'waitlist', 'active', 'all']).default('active'), order: z.enum(['registered', 'name']).default('registered') })
 
-/** A printable list of the players (name, phone, email, status) for staff; contacts are staff-only. */
+/** A printable list of the players (name, phone, first match time, status and a sign column) for staff; contacts are staff-only. */
 export async function entrantsPdf(tournamentId: string, list: z.infer<typeof entrantsPdfQuery>['list'], order: z.infer<typeof entrantsPdfQuery>['order'] = 'registered', db: SupabaseClient = getSupabase()) {
   const d = await getTournamentDetail(tournamentId, db, { contacts: true })
-  return buildEntrantsPdf(d.tournament as { name: string }, d.entrants, list, new Date(), order)
+  return buildEntrantsPdf(d.tournament as { name: string }, d.entrants, list, new Date(), order, d.matches)
 }
 
 export const bracketPdfSchema = z.object({ order: z.array(uuid).max(512).optional() }).default({})
