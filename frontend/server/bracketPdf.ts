@@ -76,13 +76,15 @@ export async function buildBracketPdf(
   const M = 36
   const phoneOf = new Map(entrants.map((e) => [e.id as string, (e.phone ?? '') as string]))
   const cols = [
-    { x: M, w: 26, head: '#' },
-    { x: M + 26, w: 112, head: 'Time / console' },
-    { x: M + 138, w: 168, head: 'Player 1' },
-    { x: M + 306, w: 82, head: 'Phone' },
-    { x: M + 388, w: 168, head: 'Player 2' },
-    { x: M + 556, w: 82, head: 'Phone' },
-    { x: M + 638, w: 96, head: 'Result' },
+    { x: M, w: 24, head: '#' },
+    { x: M + 24, w: 104, head: 'Time / console' },
+    { x: M + 128, w: 140, head: 'Player 1' },
+    { x: M + 268, w: 76, head: 'Phone' },
+    { x: M + 344, w: 46, head: 'Score' },
+    { x: M + 394, w: 140, head: 'Player 2' },
+    { x: M + 534, w: 76, head: 'Phone' },
+    { x: M + 610, w: 46, head: 'Score' },
+    { x: M + 660, w: 74, head: 'Result' },
   ]
   const pages: PDFPage[] = []
   let page!: PDFPage
@@ -167,23 +169,28 @@ export async function buildBracketPdf(
     y -= 18
     head(cols)
     round.matches.forEach((m, i) => {
-      if (y < M + 24) newPage(`${round.title} (continued)`, cols)
-      if (i % 2 === 1) page.drawRectangle({ x: M, y: y - 4, width: W - 2 * M, height: 14, color: STRIPE })
+      if (y < M + 30) newPage(`${round.title} (continued)`, cols)
+      if (i % 2 === 1) page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 20, color: STRIPE })
       const done = m.status === 'completed' && m.score1 != null && m.score2 != null
-      const result = done ? `${m.score1} - ${m.score2}` : m.status === 'completed' ? 'Qualified' : m.status === 'live' ? 'LIVE' : m.status === 'bye' ? 'Bye' : ''
+      const result = m.status === 'completed' && !done ? 'Qualified' : m.status === 'live' ? 'LIVE' : m.status === 'bye' ? 'Bye' : done ? 'Final' : ''
       const p1Won = m.status === 'completed' && !!m.winner_id && m.winner_id === m.entrant1_id
       const p2Won = m.status === 'completed' && !!m.winner_id && m.winner_id === m.entrant2_id
+      const playable = m.status !== 'bye'
       const cells: [string, PDFFont, ReturnType<typeof rgb>][] = [
         [String(m.position), regular, INK],
         [whenLabel(m.scheduled_at, m.console_no), regular, INK],
         [name(m.entrant1_name, m.entrant1_id, m), p1Won ? bold : regular, m.entrant1_id ? INK : MUTED],
         [m.entrant1_id ? phoneOf.get(m.entrant1_id) || '—' : '', regular, INK],
+        [done ? String(m.score1) : '', bold, GREEN],
         [name(m.entrant2_name, m.entrant2_id, m), p2Won ? bold : regular, m.entrant2_id ? INK : MUTED],
         [m.entrant2_id ? phoneOf.get(m.entrant2_id) || '—' : '', regular, INK],
+        [done ? String(m.score2) : '', bold, GREEN],
         [result, bold, done ? GREEN : INK],
       ]
       cells.forEach(([text, font, color], k) => draw(fit(text, font, 8.5, cols[k].w - 6), cols[k].x + 2, y, font, 8.5, color))
-      y -= 14
+      // a box to write each player's score in, for matches played on paper
+      if (playable && !done) [4, 7].forEach((k) => page.drawRectangle({ x: cols[k].x + 3, y: y - 5, width: cols[k].w - 8, height: 16, borderColor: RULE, borderWidth: 0.8 }))
+      y -= 20
     })
     y -= 14
   }
