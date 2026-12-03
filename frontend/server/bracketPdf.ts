@@ -119,6 +119,43 @@ export async function buildBracketPdf(
   page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: RULE })
   y -= 22
 
+  // sign-in sheet first: every player with phone, first match time, a blank check-in time and a place to sign
+  const firstMatch = new Map<string, BracketPdfMatch>()
+  matches
+    .filter((m) => m.scheduled_at)
+    .sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)))
+    .forEach((m) => [m.entrant1_id, m.entrant2_id].forEach((id) => id && !firstMatch.has(id) && firstMatch.set(id, m)))
+  const players = entrants
+    .filter((e) => ['registered', 'checked_in'].includes(e.status))
+    .sort((a, b) => {
+      const ta = firstMatch.get(a.id)?.scheduled_at ?? '~'
+      const tb = firstMatch.get(b.id)?.scheduled_at ?? '~'
+      return String(ta).localeCompare(String(tb)) || String(a.display_name ?? '').localeCompare(String(b.display_name ?? ''), 'en', { sensitivity: 'base' })
+    })
+  const pcols = [
+    { x: M, w: 28, head: '#' },
+    { x: M + 28, w: 190, head: 'Name' },
+    { x: M + 218, w: 100, head: 'Phone' },
+    { x: M + 318, w: 130, head: 'Match time' },
+    { x: M + 448, w: 90, head: 'Check-in time' },
+    { x: M + 538, w: 196, head: 'Sign' },
+  ]
+  draw(`Players (${players.length})`, M, y, bold, 11, ACCENT)
+  y -= 18
+  head(pcols)
+  players.forEach((e, i) => {
+    if (y < M + 24) newPage('Players (continued)', pcols)
+    if (i % 2 === 1) page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 18, color: STRIPE })
+    const fm = firstMatch.get(e.id)
+    const cells = [String(i + 1), String(e.display_name ?? ''), String(e.phone ?? '—'), fm ? whenLabel(fm.scheduled_at, fm.console_no) || '—' : '—', '', '']
+    cells.forEach((cell, k) => draw(fit(cell, k === 1 ? bold : regular, 8.5, pcols[k].w - 6), pcols[k].x + 2, y, k === 1 ? bold : regular, 8.5))
+    ;[4, 5].forEach((k) => page.drawLine({ start: { x: pcols[k].x + 4, y: y - 3 }, end: { x: pcols[k].x + pcols[k].w - 4, y: y - 3 }, thickness: 0.4, color: RULE }))
+    y -= 18
+  })
+  newPage(null)
+  draw('Bracket', M, y, bold, 14)
+  y -= 24
+
   const name = (n: string | null | undefined, id: string | null, m: BracketPdfMatch) => {
     if (n) return n
     return id ? 'Player' : m.status === 'bye' ? 'BYE' : 'TBD'
