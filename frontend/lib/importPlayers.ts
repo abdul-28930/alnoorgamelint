@@ -48,7 +48,6 @@ export function parseSpreadsheet(text: string): ImportParse {
   const payI = pickColumn(headers, (h) => /utr|transaction|gpay|payment mode|paid/.test(h), (h) => /screenshot|upload/.test(h))
   const rows: ImportRow[] = []
   const skipped: ImportParse['skipped'] = []
-  const seen = new Set<string>()
   table.slice(1).forEach((cells, idx) => {
     const line = idx + 2
     const get = (i: number) => (i >= 0 ? (cells[i] ?? '').trim() : '')
@@ -56,9 +55,6 @@ export function parseSpreadsheet(text: string): ImportParse {
     const digits = (v: string) => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
     const phone = [get(waI), get(phoneI)].map(digits).find((d) => /^[6-9]\d{9}$/.test(d)) ?? ''
     if (!name) return void skipped.push({ line, reason: 'No name' })
-    if (!phone) return void skipped.push({ line, reason: `${name}: no valid 10-digit phone number` })
-    if (seen.has(phone)) return void skipped.push({ line, reason: `${name}: phone number already in this file` })
-    seen.add(phone)
     const email = get(emailI)
     rows.push({ name, phone, ...(email.includes('@') ? { email } : {}), paid: get(payI) !== '', line })
   })

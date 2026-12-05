@@ -332,15 +332,26 @@ export const importSchema = z.object({
   to_waitlist: z.boolean().optional(),
 })
 
-/** Registers a batch of players from a spreadsheet. Bad or duplicate rows are reported, the rest still go in. No WhatsApp is sent. */
+/** Registers a batch of players from a spreadsheet. Everyone listed goes in; a phone number that is missing or already used is left off and reported. No WhatsApp is sent. */
 export async function importEntrants(tournamentId: string, input: z.infer<typeof importSchema>, db: SupabaseClient = getSupabase()) {
-  const added: { name: string; status: string }[] = []
+  const added: { name: string; status: string; note?: string }[] = []
   const failed: { name: string; reason: string }[] = []
   for (const p of input.players) {
+    const base = { display_name: p.name, send_whatsapp: false, ...(input.to_waitlist ? { to_waitlist: true } : {}) }
     try {
-      const row = await addEntrant(tournamentId, { display_name: p.name, phone: p.phone, ...(p.email ? { email: p.email } : {}), send_whatsapp: false, ...(input.to_waitlist ? { to_waitlist: true } : {}) }, db)
+      let row: Row | null
+      let noPhone = false
+      try {
+        row = await addEntrant(tournamentId, { ...base, ...(p.phone ? { phone: p.phone } : {}), ...(p.email ? { email: p.email } : {}) }, db)
+        if (!p.phone) noPhone = true
+      } catch (e) {
+        // a missing, invalid or already used number must not keep a listed player out: add them without it
+        row = await addEntrant(tournamentId, base, db)
+        noPhone = true
+        void e
+      }
       if (p.paid && row?.id) await db.from('tournament_entrants').update({ payment_status: 'PAID' }).eq('id', row.id)
-      added.push({ name: p.name, status: String(row?.status ?? 'registered') })
+      added.push({ name: p.name, status: String(row?.status ?? 'registered'), ...(noPhone ? { note: p.phone ? 'phone already used by another player, added without it' : 'no valid phone number' } : {}) })
     } catch (e) {
       failed.push({ name: p.name, reason: e instanceof Error ? e.message : 'Failed' })
     }
