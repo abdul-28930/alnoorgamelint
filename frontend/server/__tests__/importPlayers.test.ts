@@ -15,8 +15,8 @@ const csv = [
 describe('parseSpreadsheet', () => {
   const r = parseSpreadsheet(csv)
   it('finds the columns', () => expect(r.columns).toMatchObject({ name: 'Name', phone: 'WhatsApp Number', payment: 'GPay Transaction ID / UTR Number' }))
-  it('reads players, cleaning phone numbers', () => expect(r.rows.map((x) => [x.name, x.phone])).toEqual([['DILIPDHARSHAN ( Ampl', '9360370046'], ['naveen', '8667220302'], ['Kishore', '9962989041'], ['Fayaz', '7092483333']]))
-  it('skips bad rows with reasons', () => expect(r.skipped.map((x) => x.line)).toEqual([6, 7, 8]))
+  it('keeps every named player, cleaning phone numbers', () => expect(r.rows.map((x) => [x.name, x.phone])).toEqual([['DILIPDHARSHAN ( Ampl', '9360370046'], ['naveen', '8667220302'], ['Kishore', '9962989041'], ['Fayaz', '7092483333'], ['Dup', '8667220302'], ['NoPhone', ''], ]))
+  it('skips only rows without a name', () => expect(r.skipped.map((x) => x.line)).toEqual([8]))
   it('treats a filled payment cell as paid', () => expect(r.rows.every((x) => x.paid)).toBe(true))
   it('accepts tab-separated paste', () => expect(parseSpreadsheet('Name\tPhone\nAsh\t9000000001').rows).toHaveLength(1))
 })
