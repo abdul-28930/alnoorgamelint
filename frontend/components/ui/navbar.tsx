@@ -12,6 +12,7 @@ export function NavBar() {
     { name: 'Stations', href: '/stations' },
     { name: 'GTA VI', href: '/gta' },
     { name: 'Tournaments', href: '/tournaments' },
+    { name: 'Neo Card', href: '/neo-card' },
     { name: 'Rewards', href: '/rewards' },
     { name: 'Bookings', href: '/bookings' },
     { name: 'Profile', href: '/profile' }
