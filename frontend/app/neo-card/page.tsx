@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { NavBar } from '@/components/ui/navbar'
 import { Footer } from '@/components/ui/footer'
-import { auth } from '@/lib/supabase'
 import { apiFetch } from '@/lib/api'
+import { formatPlanDuration, neoCardWhatsappUrl } from '@/lib/whatsappLink'
 
 export default function NeoCardPage() {
   const [plans, setPlans] = useState<any[]>([])
@@ -23,30 +23,13 @@ export default function NeoCardPage() {
     load()
   }, [])
 
-  const handleBuy = async (planId: string) => {
-    const { data: { session } } = await auth.getSession()
-    const token = session?.access_token
-    if (!token) {
-      alert('Please login to buy a Neo Card')
-      return
-    }
-
-    const res = await apiFetch(`/api/v1/prepaid/purchase?plan_id=${planId}`, { method: 'POST' })
-    if (res.ok) {
-      alert('Neo Card requested! Pay at the counter and our staff will activate it for you.')
-    } else {
-      const err = await res.json().catch(() => ({}))
-      alert(err.detail || 'Failed to purchase Neo Card')
-    }
-  }
-
   return (
     <div className="min-h-screen bg-cp-black text-white flex flex-col">
       <NavBar />
       <main className="flex-1 pt-24 px-6 max-w-4xl mx-auto">
         <h1 className="text-4xl font-bold text-cp-yellow mb-2">Buy Neo Card</h1>
         <p className="text-gray-300 mb-6">
-          Choose a prepaid Neo Card to recharge your gaming hours.
+          Choose a prepaid Neo Card to recharge your gaming hours. Tap Purchase to message us on WhatsApp and we'll set it up for you.
         </p>
 
         {loading ? (
@@ -63,15 +46,20 @@ export default function NeoCardPage() {
                 <div>
                   <div className="font-semibold text-cp-cyan">{plan.name}</div>
                   <div className="text-gray-300">
-                    ₹{plan.price} • {plan.minutes} minutes
+                    ₹{plan.price} • {formatPlanDuration(plan.minutes)}
+                    {plan.minutes > 0 && (
+                      <span className="text-gray-400"> • ₹{(Number(plan.price) / (plan.minutes / 60)).toFixed(0)}/hr</span>
+                    )}
                   </div>
                 </div>
-                <button
+                <a
+                  href={neoCardWhatsappUrl(plan)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="bg-cp-cyan text-cp-black px-4 py-2 rounded hover:bg-cp-yellow"
-                  onClick={() => handleBuy(plan.id)}
                 >
-                  Buy
-                </button>
+                  Purchase
+                </a>
               </div>
             ))}
           </div>
